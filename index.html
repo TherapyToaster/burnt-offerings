@@ -1546,6 +1546,16 @@ body.menu-open #opponent,
 body.menu-open #tray { visibility: hidden; pointer-events: none; }
 body.menu-open #top { visibility: visible; }
 
+/* polish: the menu is translucent, so hide run/duel overlays underneath it (magnet pick used to bleed through on first load) */
+body.menu-open #overlay-magnet,
+body.menu-open #overlay-map,
+body.menu-open #overlay-shop,
+body.menu-open #overlay-toaster,
+body.menu-open #overlay-dumpster,
+body.menu-open #overlay-runend,
+body.menu-open #overlay-end,
+body.menu-open #overlay-score { visibility: hidden; pointer-events: none; }
+
 /* --- Main menu (therapytoaster.com) --- */
 #overlay-menu,
 #overlay-settings,
@@ -2387,7 +2397,15 @@ body.mode-3d.is-short #log-wrap { left: max(8px, env(safe-area-inset-left)); bot
 
 /* 2D fallback on a phone: drop the desktop min-width, allow vertical scroll */
 @media (max-width: 960px) {
-  body.mode-2d { min-width: 0; overflow-x: hidden; }
+  /* polish: let the wide 2D table pan sideways instead of clipping the right-hand lanes and speech bubble */
+  body.mode-2d { min-width: 0; overflow-x: auto; }
+  body.mode-2d #stage { margin: 0; }
+}
+/* polish: stack the Card Pool detail on phones (the 280px picture column pushed the text off-screen) */
+@media (max-width: 760px) {
+  #gallery-detail { grid-template-columns: 1fr; }
+  #gallery-detail img { max-width: 260px; justify-self: center; }
+  #gallery-detail dl { grid-template-columns: 96px 1fr; }
 }
 /* landscape phones: the Repairman's line moves into the top bar so the booth is clear */
 body.mode-3d.is-short #top h1 { display: none; }
@@ -12981,7 +12999,7 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
 
   function renderEnd(pub) {
     var el = $("overlay-end");
-    if (run && (run.screen === "map" || run.screen === "shop" || run.screen === "toaster" || run.screen === "dumpster" || run.screen === "magnet" || run.screen === "run-win" || run.screen === "run-lose" || run.screen === "summary")) {
+    if (run && (run.screen === "map" || run.screen === "shop" || run.screen === "toaster" || run.screen === "dumpster" || run.screen === "magnet" || run.screen === "run-win" || run.screen === "run-lose")) {
       el.classList.add("hidden");
       return;
     }
@@ -14032,9 +14050,7 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
         if (det) det.scrollIntoView({ behavior: "smooth", block: "nearest" });
         return;
       }
-      if (t.id === "gallery-spread") { galleryFilter.spread = t.value; renderGallery(); return; }
-      if (t.id === "gallery-arch") { galleryFilter.archetype = t.value; renderGallery(); return; }
-      if (t.id === "gallery-toast") { galleryFilter.toast = t.value; renderGallery(); return; }
+      /* gallery filter selects are handled by the change listener below; re-rendering on click closed the open dropdown */
       if (t.id === "btn-again") { onAgain(); return; }
       if (t.id === "btn-burn") { onBurn(); return; }
       if (t.id === "btn-end") { endTurn(); return; }
@@ -14259,7 +14275,7 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
         body += '<div class="pack-row">' + o.cards.map(function (c, i) {
           return '<button type="button" class="mini-card" data-buy="' + o.id + '" data-card-index="' + i + '"' + (bought || pr.coins < o.cost ? " disabled" : "") + ">" +
             "<b>" + esc(c && (hydrateName(c))) + "</b><span>T" + (c && c.toast) + "</span></button>";
-        }).join("") + "</div>";
+        }).join("") + "</div>" + (bought ? '<div class="sold">SOLD</div>' : "");
       } else if (o.type === "toast" || o.type === "remove") {
         body += bought ? '<div class="sold">SOLD</div>' :
           '<button type="button" class="btn" data-shop-pick="' + o.type + '" data-buy="' + o.id + '"' + (pr.coins < o.cost ? " disabled" : "") + ">Choose a card</button>";
@@ -14335,7 +14351,7 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
     if (pr.dumpsterUsed && run._lastDump) {
       var d = run._lastDump;
       reward = '<p class="epitaph">The dumpster takes it and rattles. +' + d.reward.coins + " Coins." +
-        (d.reward.burnMark ? " A " + esc(d.reward.burnMark.name) + " mark lands on " + esc(d.reward.burnMark.card && d.reward.burnMark.card.defId) + "." : "") +
+        (d.reward.burnMark ? " A " + esc(d.reward.burnMark.name) + " mark lands on " + esc(d.reward.burnMark.card ? hydrateName(d.reward.burnMark.card) : "another slice") + "." : "") +
         "</p>";
     }
     el.innerHTML = '<div class="run-panel dumpster-panel">' +
@@ -14419,6 +14435,10 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
     state = null;
     scoreHold = null;
     busy = false;
+    if (run.screen === "summary") {
+      // Saved right after a won duel: the next node is already set, so resume on the path.
+      run.screen = "map";
+    }
     if (run.screen === "duel") {
       // Resume by re-entering the current node.
       var ev = R.enterNode(run);
