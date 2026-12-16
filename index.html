@@ -6956,7 +6956,7 @@ three/build/three.module.js:
   var HAND_T = {
     wide:  { D: 1.05, s: 0.45, bottom: -0.07, fill: 0.48 },
     tall:  { D: 1.05, s: 0.46, bottom: 0.035, fill: 0.96 },
-    short: { D: 1.05, s: 0.42, bottom: -0.07, fill: 0.50 }
+    short: { D: 1.05, s: 0.44, bottom: 0.03, fill: 0.62 }  /* landscape phones: whole card above the bottom edge */
   };
   var press = null, drag = null, suppressClickUntil = 0;
   var handInsetPx = 0;
@@ -8689,7 +8689,7 @@ three/build/three.module.js:
       tilting = hover && hover.kind === "hand" && hover.index === i;
       if (tilting) lift = Math.max(lift, 0.14);
       pose = handWorld(i, nHand);
-      litHand(m, !!pose.up, layoutMode === "wide" ? 0.4 : 0.7);
+      litHand(m, !!pose.up, layoutMode === "wide" ? 0.4 : (layoutMode === "short" ? 0.95 : 0.7));
       if (drag && drag.index === i && drag.world) {
         placeDragged(m, pose);
         continue;
@@ -9758,7 +9758,7 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
   const LANES = 4;
   const APPETITE = 180;
   const METER_START = 90;
-  const START_CRUMBS = 3;
+  const START_CRUMBS = 5;
   const START_HAND = 5;
   const HAND_CAP = 8;
 
@@ -11620,12 +11620,12 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
       number: 1,
       flavor: "First kitchen. The fluorescents have not agreed on a shift yet.",
       duels: [
-        { appetite: 120, meterStart: 80 },
-        { appetite: 130, meterStart: 80 }
+        { appetite: 96, meterStart: 92 },
+        { appetite: 104, meterStart: 92 }
       ],
       boss: "fuse-box",
-      bossAppetite: 145,
-      bossMeter: 85
+      bossAppetite: 110,
+      bossMeter: 98
     },
     {
       id: "grease-trap",
@@ -11633,12 +11633,12 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
       number: 2,
       flavor: "Second kitchen. Everything smells like a receipt that got too close to the grill.",
       duels: [
-        { appetite: 140, meterStart: 85 },
-        { appetite: 150, meterStart: 85 }
+        { appetite: 106, meterStart: 98 },
+        { appetite: 116, meterStart: 98 }
       ],
       boss: "crumb-tax",
-      bossAppetite: 165,
-      bossMeter: 90
+      bossAppetite: 122,
+      bossMeter: 104
     },
     {
       id: "last-booth",
@@ -11646,12 +11646,12 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
       number: 3,
       flavor: "Last kitchen. The booth is reserved. The name on the ticket is yours.",
       duels: [
-        { appetite: 160, meterStart: 90 },
-        { appetite: 170, meterStart: 90 }
+        { appetite: 122, meterStart: 104 },
+        { appetite: 132, meterStart: 104 }
       ],
       boss: "repairman",
-      bossAppetite: 190,
-      bossMeter: 100
+      bossAppetite: 140,
+      bossMeter: 114
     }
   ];
 
@@ -13179,6 +13179,15 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
       if (run) renderRunScreens();
       return;
     }
+    /* First visit on a phone: the touch how-to already covered the basics, so skip the
+       back-to-back Rules screen once. Done before the UI reads the phase, so everything
+       (and window.__BO_STATE) sees the duel. Rules stays reachable from the menu / Rules button. */
+    if (skipNextRules && state.phase === "help" && !($("overlay-help") && $("overlay-help").dataset.forced === "1")) {
+      skipNextRules = false;
+      E.dismissHelp(state);
+    } else if (skipNextRules && state.phase !== "help" && state.phase !== "magnet") {
+      skipNextRules = false;
+    }
     var pub = E.publicState(state);
     // keep UI selection in sync
     pub.selectedHand = state.selectedHand;
@@ -13494,6 +13503,8 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
   }
 
   var TOUCH_KEY = "bo-touch-help-v1";
+  var touchHelpFirstVisit = false;
+  var skipNextRules = false;
   function touchHelpHTML() {
     return '<div class="panel touch-help">' +
       '<div class="menu-kicker">// HOW TO PLAY — TOUCH</div>' +
@@ -13518,13 +13529,20 @@ window.SKULRZ_POOL = [{"id":"skulrz-2237","name":"SkulRz #2237","nftName":"SkulR
   function closeTouchHelp() {
     var el = $("overlay-touch");
     if (el) el.classList.add("hidden");
+    /* First visit on a phone: the touch how-to already covered the basics, so skip the
+       back-to-back Rules screen once. Rules stays available from the menu / Rules button. */
+    if (touchHelpFirstVisit) {
+      touchHelpFirstVisit = false;
+      if (state && state.phase === "help") E.dismissHelp(state);
+      skipNextRules = true;
+    }
     try { if (window.localStorage) window.localStorage.setItem(TOUCH_KEY, "1"); } catch (e) {}
   }
   function maybeTouchHelp() {
     if (!isTouch || testMode || qs.skiphelp === "1" || qs.touchhelp === "0") return;
     var seen = null;
     try { seen = window.localStorage && window.localStorage.getItem(TOUCH_KEY); } catch (e) {}
-    if (!seen || qs.touchhelp === "1") openTouchHelp();
+    if (!seen || qs.touchhelp === "1") { touchHelpFirstVisit = true; openTouchHelp(); }
   }
 
   /* Viewport bookkeeping: real visible height (mobile URL bars), compact flags. */
